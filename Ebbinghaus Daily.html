@@ -1,0 +1,1644 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ebbinghaus Daily — Spaced Repetition Tracker</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            slate: {
+              850: '#172033',
+              950: '#0b1120',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Smooth theme transitions and custom scrollbar */
+    html, body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.5);
+    }
+    /* Toast animation */
+    @keyframes slideUpFade {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toast-enter {
+      animation: slideUpFade 0.22s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-[#0f172a] dark:text-slate-100 min-h-screen transition-colors duration-200 selection:bg-indigo-500/30">
+
+  <!-- Main App Shell -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
+
+    <!-- Top Header -->
+    <header class="flex flex-col gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <!-- Brand & Current Date -->
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-indigo-600 dark:bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-white dark:text-indigo-400 shadow-sm">
+            <!-- Minimalist Curve Icon -->
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 19c2-8 5-13 9-13 2.5 0 3.5 3 5 3 2 0 3-4 4-6" />
+              <circle cx="12" cy="6" r="1.5" fill="currentColor" />
+              <circle cx="17" cy="9" r="1.5" fill="currentColor" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
+              Ebbinghaus Daily
+            </h1>
+            <p id="header-date" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium"></p>
+          </div>
+        </div>
+
+        <!-- Right Controls: Compact Stats + Theme Toggle -->
+        <div class="flex items-center gap-2 sm:gap-3">
+          <button
+            id="theme-toggle"
+            type="button"
+            aria-label="Toggle Light/Dark Mode"
+            class="p-2.5 rounded-xl bg-white dark:bg-[#1e293b] border border-slate-200 dark:border-slate-700/80 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/60 transition-colors shadow-sm"
+          >
+            <!-- Sun Icon (shown in dark mode) -->
+            <svg id="icon-sun" class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+            </svg>
+            <!-- Moon Icon (shown in light mode) -->
+            <svg id="icon-moon" class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Daily Summary Strip + Navigation Tabs -->
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pt-1">
+        <!-- Compact Stats Pills -->
+        <div id="stats-strip" class="flex flex-wrap items-center gap-2">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Navigation Tabs -->
+        <nav class="flex items-center gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-[#1e293b] border border-slate-200 dark:border-slate-700/70 overflow-x-auto">
+          <button data-tab="today" class="nav-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-all">
+            Today
+          </button>
+          <button data-tab="upcoming" class="nav-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-all">
+            Upcoming (7 Days)
+          </button>
+          <button data-tab="all" class="nav-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-all">
+            All Topics
+          </button>
+          <button data-tab="settings" class="nav-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-all">
+            Curve &amp; Settings
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="mt-6">
+
+      <!-- ==================== TAB 1: TODAY ==================== -->
+      <section id="view-today" class="tab-view grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Left Column: What I Studied Today -->
+        <div class="lg:col-span-5 space-y-5">
+          <!-- Quick-Add Form Card -->
+          <div class="bg-white dark:bg-[#1e293b] rounded-2xl border border-slate-200 dark:border-slate-700/70 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h2 class="text-base sm:text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                  What I Studied Today
+                </h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Log a topic to auto-schedule its Ebbinghaus reviews
+                </p>
+              </div>
+            </div>
+
+            <form id="study-form" class="space-y-4">
+              <!-- Topic Title -->
+              <div>
+                <label for="topic-title" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+                  Topic / Chapter <span class="text-rose-500">*</span>
+                </label>
+                <input
+                  id="topic-title"
+                  type="text"
+                  required
+                  autocomplete="off"
+                  placeholder="e.g., Rotational Dynamics — Moment of Inertia"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all"
+                />
+              </div>
+
+              <!-- Subject Selector Chips -->
+              <div>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+                  Subject
+                </label>
+                <div id="subject-chips" class="flex flex-wrap gap-1.5 mb-2">
+                  <!-- Chips rendered via JS -->
+                </div>
+                <input
+                  id="custom-subject"
+                  type="text"
+                  placeholder="Or type a custom subject..."
+                  class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all"
+                />
+              </div>
+
+              <!-- Optional Note -->
+              <div>
+                <label for="topic-note" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+                  Key Formula / Weak Point <span class="text-slate-400 font-normal">(optional)</span>
+                </label>
+                <input
+                  id="topic-note"
+                  type="text"
+                  placeholder="e.g., Parallel axis theorem: I = Icm + Md²"
+                  class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all"
+                />
+              </div>
+
+              <!-- Study Date + Submit -->
+              <div class="flex flex-col sm:flex-row sm:items-end gap-3 pt-1">
+                <div class="flex-1">
+                  <label for="study-date" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+                    Study Date
+                  </label>
+                  <input
+                    id="study-date"
+                    type="date"
+                    required
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  class="sm:w-auto w-full px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] text-white font-semibold text-sm shadow-sm shadow-indigo-500/20 transition-all flex items-center justify-center gap-2"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                  </svg>
+                  Log Topic
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Logged Today List -->
+          <div class="bg-white dark:bg-[#1e293b] rounded-2xl border border-slate-200 dark:border-slate-700/70 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                Logged Today
+              </h3>
+              <span id="logged-today-count" class="text-xs font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                0
+              </span>
+            </div>
+            <div id="logged-today-list" class="space-y-2.5">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: What to Revise Today -->
+        <div class="lg:col-span-7 space-y-5">
+          <div class="bg-white dark:bg-[#1e293b] rounded-2xl border border-slate-200 dark:border-slate-700/70 p-5 shadow-sm">
+            <!-- Header & Progress Bar -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+              <div>
+                <h2 class="text-base sm:text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+                  What to Revise Today
+                </h2>
+                <p id="revision-progress-text" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  0 of 0 revisions done today
+                </p>
+              </div>
+              <span id="revision-progress-pct" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 self-start sm:self-auto">
+                0%
+              </span>
+            </div>
+
+            <!-- Progress Bar Track -->
+            <div class="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden mb-5">
+              <div id="revision-progress-bar" class="h-full rounded-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <!-- Active Queue Container (Overdue + Due Today + Empty State) -->
+            <div id="revision-queue" class="space-y-5">
+              <!-- Populated dynamically -->
+            </div>
+
+            <!-- Collapsible Completed Today Section -->
+            <div id="completed-today-wrapper" class="mt-6 pt-4 border-t border-slate-200 dark:border-slate-700/70 hidden">
+              <button
+                id="toggle-completed-btn"
+                type="button"
+                class="w-full flex items-center justify-between text-left text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
+              >
+                <span class="flex items-center gap-2">
+                  <svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                  </svg>
+                  Completed Today (<span id="completed-today-count">0</span>)
+                </span>
+                <svg id="completed-chevron" class="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+              <div id="completed-today-list" class="mt-3 space-y-2 hidden">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: UPCOMING (7 DAYS) ==================== -->
+      <section id="view-upcoming" class="tab-view hidden space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-semibold text-slate-900 dark:text-white">Upcoming 7 Days</h2>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              Preview your scheduled revision workload for the next week
+            </p>
+          </div>
+        </div>
+        <div id="upcoming-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: ALL TOPICS ==================== -->
+      <section id="view-all" class="tab-view hidden space-y-4">
+        <div class="bg-white dark:bg-[#1e293b] rounded-2xl border border-slate-200 dark:border-slate-700/70 p-4 sm:p-5 shadow-sm space-y-4">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <!-- Search Bar -->
+            <div class="relative flex-1 max-w-md">
+              <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              <input
+                id="search-topics"
+                type="text"
+                placeholder="Search topics, notes, or subjects..."
+                class="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+              />
+            </div>
+
+            <!-- Subject Filter Pills -->
+            <div id="all-subject-filters" class="flex flex-wrap gap-1.5">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <!-- Topics Table / List -->
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 dark:border-slate-700/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <th class="py-3 px-3">Topic</th>
+                  <th class="py-3 px-3">Subject</th>
+                  <th class="py-3 px-3">Studied</th>
+                  <th class="py-3 px-3">Progress</th>
+                  <th class="py-3 px-3">Next Due</th>
+                  <th class="py-3 px-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="all-topics-tbody" class="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: CURVE & SETTINGS ==================== -->
+      <section id="view-settings" class="tab-view hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Interactive Ebbinghaus Forgetting Curve Visualizer -->
+        <div class="lg:col-span-7 bg-white dark:bg-[#1e293b] rounded-2xl border border-slate-200 dark:border-slate-700/70 p-5 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base sm:text-lg font-semibold text-slate-900 dark:text-white">
+                Ebbinghaus Forgetting Curve
+              </h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">
+                Retention model: <span class="font-mono text-indigo-600 dark:text-indigo-400">R = e<sup>-t/S</sup></span> — comparing natural decay vs. spaced repetition
+              </p>
+            </div>
+            <div class="flex items-center gap-3 text-xs">
+              <span class="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                <span class="w-3 h-0.5 border-t-2 border-dashed border-rose-500 inline-block"></span>
+                Natural Decay
+              </span>
+              <span class="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                <span class="w-3 h-0.5 bg-emerald-500 inline-block rounded"></span>
+                Spaced Repetition
+              </span>
+            </div>
+          </div>
+
+          <!-- Responsive SVG Container -->
+          <div class="w-full overflow-hidden rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 p-2 sm:p-3">
+            <svg id="ebbinghaus-svg" viewBox="0 0 680 300" class="w-full h-auto block"></svg>
+          </div>
+
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-3 leading-relaxed">
+            Each review resets memory recall toward 100% and increases memory stability (<span class="font-mono">S</span>), flattening the forgetting curve over time. Switch presets on the right to see how your schedule reshapes retention.
+          </p>
+        </div>
+
+        <!-- Settings & Data Controls -->
+        <div class="lg:col-span-5 space-y-5">
+          <!-- Baseline Interval Presets -->
+          <div class="bg-white dark:bg-[#1e293b] rounded-2xl border border-slate-200 dark:border-slate-700/70 p-5 shadow-sm space-y-4">
+            <div>
+              <h3 class="text-base font-semibold text-slate-900 dark:text-white">Baseline Intervals</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Days after study date for new topics
+              </p>
+            </div>
+
+            <div class="space-y-2.5">
+              <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700/80 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
+                <input type="radio" name="preset" value="standard" class="mt-1 accent-indigo-600" />
+                <div>
+                  <div class="text-sm font-semibold text-slate-800 dark:text-slate-100">Standard Ebbinghaus</div>
+                  <div class="text-xs text-slate-500 dark:text-slate-400">Days: 1, 3, 7, 14, 30</div>
+                </div>
+              </label>
+
+              <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700/80 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
+                <input type="radio" name="preset" value="sprint" class="mt-1 accent-indigo-600" />
+                <div>
+                  <div class="text-sm font-semibold text-slate-800 dark:text-slate-100">Exam Sprint / Compressed</div>
+                  <div class="text-xs text-slate-500 dark:text-slate-400">Days: 1, 2, 4, 7, 15</div>
+                </div>
+              </label>
+
+              <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700/80 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
+                <input type="radio" name="preset" value="custom" class="mt-1 accent-indigo-600" />
+                <div class="flex-1">
+                  <div class="text-sm font-semibold text-slate-800 dark:text-slate-100">Custom Intervals</div>
+                  <div class="flex items-center gap-2 mt-2">
+                    <input
+                      id="custom-intervals-input"
+                      type="text"
+                      placeholder="e.g., 1, 3, 6, 12, 25"
+                      class="flex-1 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+                    />
+                    <button
+                      id="apply-custom-btn"
+                      type="button"
+                      class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-colors"
+                    >
+                      Apply
+                    </button>
+                  </div>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Backup & Reset Tools -->
+          <div class="bg-white dark:bg-[#1e293b] rounded-2xl border border-slate-200 dark:border-slate-700/70 p-5 shadow-sm space-y-3">
+            <h3 class="text-base font-semibold text-slate-900 dark:text-white">Data &amp; Backup</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">
+              All data is stored locally in your browser. Export a JSON backup anytime.
+            </p>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button
+                id="export-btn"
+                type="button"
+                class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold transition-colors"
+              >
+                Export JSON
+              </button>
+              <label class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold transition-colors cursor-pointer">
+                Import JSON
+                <input id="import-input" type="file" accept="application/json" class="hidden" />
+              </label>
+              <button
+                id="reset-btn"
+                type="button"
+                class="px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 text-xs font-semibold transition-colors ml-auto"
+              >
+                Reset All Data
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== EDIT TOPIC MODAL ==================== -->
+  <div id="edit-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-[#1e293b] rounded-2xl border border-slate-200 dark:border-slate-700 w-full max-w-md p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold text-slate-900 dark:text-white">Edit Topic</h3>
+        <button id="close-edit-modal" type="button" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <form id="edit-form" class="space-y-3.5">
+        <input type="hidden" id="edit-id" />
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Topic Title</label>
+          <input id="edit-title" type="text" required class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Subject</label>
+          <input id="edit-subject" type="text" required class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Note / Formula</label>
+          <input id="edit-note" type="text" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancel-edit-btn" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== CONFIRMATION MODAL ==================== -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-[#1e293b] rounded-2xl border border-slate-200 dark:border-slate-700 w-full max-w-sm p-5 shadow-xl space-y-4">
+      <h3 id="confirm-title" class="text-base font-semibold text-slate-900 dark:text-white">Confirm Action</h3>
+      <p id="confirm-message" class="text-sm text-slate-600 dark:text-slate-300"></p>
+      <div class="flex justify-end gap-2 pt-1">
+        <button id="confirm-cancel" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button>
+        <button id="confirm-ok" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST CONTAINER ==================== -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      // -------------------- CONSTANTS & STORAGE KEYS --------------------
+      const STORAGE_TOPICS = 'ebbinghaus_daily_topics_v1';
+      const STORAGE_SETTINGS = 'ebbinghaus_daily_settings_v1';
+      const STORAGE_THEME = 'ebbinghaus_daily_theme_v1';
+
+      const DEFAULT_SUBJECTS = ['Physics', 'Chemistry', 'Maths', 'Biology', 'General'];
+      const PRESETS = {
+        standard: [1, 3, 7, 14, 30],
+        sprint: [1, 2, 4, 7, 15],
+      };
+
+      // -------------------- LOCAL DATE UTILITIES --------------------
+      // Always use local calendar dates (YYYY-MM-DD) to avoid UTC off-by-one bugs.
+      function getLocalDateStr(date = new Date()) {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function parseLocalDate(dateStr) {
+        const [y, m, d] = dateStr.split('-').map(Number);
+        return new Date(y, m - 1, d);
+      }
+
+      function addDays(dateStr, days) {
+        const dt = parseLocalDate(dateStr);
+        dt.setDate(dt.getDate() + days);
+        return getLocalDateStr(dt);
+      }
+
+      function diffDays(fromStr, toStr) {
+        const a = parseLocalDate(fromStr);
+        const b = parseLocalDate(toStr);
+        return Math.round((b - a) / (1000 * 60 * 60 * 24));
+      }
+
+      function formatDisplayDate(dateStr, options = { month: 'short', day: 'numeric' }) {
+        return parseLocalDate(dateStr).toLocaleDateString(undefined, options);
+      }
+
+      function formatRelativeDue(dateStr) {
+        const today = getLocalDateStr();
+        const diff = diffDays(today, dateStr);
+        if (diff === 0) return 'Today';
+        if (diff === 1) return 'Tomorrow';
+        if (diff === -1) return 'Yesterday';
+        if (diff < -1) return `${Math.abs(diff)}d overdue`;
+        return formatDisplayDate(dateStr);
+      }
+
+      function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str == null ? '' : String(str);
+        return div.innerHTML;
+      }
+
+      // -------------------- STATE MANAGEMENT --------------------
+      let state = {
+        topics: [],
+        settings: {
+          preset: 'standard',
+          intervals: [...PRESETS.standard],
+        },
+        activeTab: 'today',
+        selectedSubjectChip: 'Physics',
+        allFilterSubject: 'All',
+        allSearchQuery: '',
+        completedExpanded: false,
+      };
+
+      function loadState() {
+        try {
+          const savedTopics = localStorage.getItem(STORAGE_TOPICS);
+          if (savedTopics) state.topics = JSON.parse(savedTopics);
+
+          const savedSettings = localStorage.getItem(STORAGE_SETTINGS);
+          if (savedSettings) {
+            const parsed = JSON.parse(savedSettings);
+            if (Array.isArray(parsed.intervals) && parsed.intervals.length > 0) {
+              state.settings = parsed;
+            }
+          }
+        } catch (err) {
+          console.error('Failed to load state:', err);
+        }
+      }
+
+      function saveTopics() {
+        try {
+          localStorage.setItem(STORAGE_TOPICS, JSON.stringify(state.topics));
+        } catch (err) {
+          console.error('Failed to save topics:', err);
+        }
+      }
+
+      function saveSettings() {
+        try {
+          localStorage.setItem(STORAGE_SETTINGS, JSON.stringify(state.settings));
+        } catch (err) {
+          console.error('Failed to save settings:', err);
+        }
+      }
+
+      // -------------------- THEME HANDLING --------------------
+      function initTheme() {
+        const saved = localStorage.getItem(STORAGE_THEME);
+        const isDark = saved ? saved === 'dark' : true; // Default to dark mode
+        document.documentElement.classList.toggle('dark', isDark);
+      }
+
+      function toggleTheme() {
+        const isDark = document.documentElement.classList.toggle('dark');
+        localStorage.setItem(STORAGE_THEME, isDark ? 'dark' : 'light');
+        if (state.activeTab === 'settings') renderForgettingCurve();
+      }
+
+      // -------------------- TOAST NOTIFICATIONS --------------------
+      function showToast(message, type = 'info') {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        const colors = {
+          success: 'bg-emerald-600 text-white border-emerald-500',
+          info: 'bg-slate-800 dark:bg-slate-700 text-white border-slate-700',
+          warning: 'bg-amber-600 text-white border-amber-500',
+        };
+        toast.className = `toast-enter pointer-events-auto px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-medium shadow-lg ${colors[type] || colors.info}`;
+        toast.textContent = message;
+        container.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(8px)';
+          toast.style.transition = 'all 0.2s ease';
+          setTimeout(() => toast.remove(), 220);
+        }, 2600);
+      }
+
+      // -------------------- CONFIRMATION MODAL --------------------
+      let confirmCallback = null;
+      function openConfirm(title, message, onConfirm) {
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        confirmCallback = onConfirm;
+        const modal = document.getElementById('confirm-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeConfirm() {
+        const modal = document.getElementById('confirm-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        confirmCallback = null;
+      }
+
+      // -------------------- DOMAIN LOGIC --------------------
+      function createTopic(title, subject, note, studyDate) {
+        const intervals = state.settings.intervals;
+        const revisions = intervals.map((dayOffset, idx) => ({
+          id: `rev_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+          stage: idx + 1,
+          label: `R${idx + 1} · Day +${dayOffset}`,
+          dayOffset,
+          dueDate: addDays(studyDate, dayOffset),
+          completedAt: null,
+          isQuickReview: false,
+        }));
+
+        return {
+          id: `topic_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          title: title.trim(),
+          subject: subject.trim() || 'General',
+          note: note.trim(),
+          studyDate,
+          revisions,
+        };
+      }
+
+      function getNextPendingRevision(topic) {
+        return topic.revisions
+          .filter(r => !r.completedAt)
+          .sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0] || null;
+      }
+
+      function getSubjectBadgeClass(subject) {
+        const map = {
+          Physics: 'bg-sky-500/15 text-sky-600 dark:text-sky-300 border-sky-500/20',
+          Chemistry: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/20',
+          Maths: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border-indigo-500/20',
+          Biology: 'bg-rose-500/15 text-rose-600 dark:text-rose-300 border-rose-500/20',
+          General: 'bg-slate-500/15 text-slate-600 dark:text-slate-300 border-slate-500/20',
+        };
+        return map[subject] || 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/20';
+      }
+
+      function loadSampleTopics() {
+        const today = getLocalDateStr();
+        const samples = [
+          // Overdue item (studied 4 days ago, R1 was 3 days ago)
+          createTopic('Electrostatics — Gauss Law', 'Physics', 'Flux = q_enclosed / ε₀', addDays(today, -4)),
+          // Due today (studied yesterday, R1 due today)
+          createTopic('Chemical Bonding & VSEPR', 'Chemistry', 'Lone pair repulsion > bond pair', addDays(today, -1)),
+          // Due today (studied 3 days ago, R1 completed, R2 due today)
+          createTopic('Integration by Parts', 'Maths', 'ILATE rule: ∫u dv = uv − ∫v du', addDays(today, -3)),
+          // Studied today (R1 due tomorrow)
+          createTopic('Cell Cycle & Mitosis', 'Biology', 'PMAT: Prophase, Metaphase, Anaphase, Telophase', today),
+          // Upcoming in 2 days
+          createTopic('Thermodynamics — First Law', 'Physics', 'ΔU = Q − W', addDays(today, -5)),
+        ];
+        // Mark R1 as done on the Maths & Thermo samples so they show realistic progression
+        samples[2].revisions[0].completedAt = addDays(today, -2);
+        samples[4].revisions[0].completedAt = addDays(today, -4);
+        samples[4].revisions[1].completedAt = addDays(today, -2);
+
+        state.topics = [...samples, ...state.topics];
+        saveTopics();
+        renderAll();
+        showToast('Sample topics loaded!', 'success');
+      }
+
+      // -------------------- REVISION ACTIONS --------------------
+      function markRevised(topicId, revId) {
+        const today = getLocalDateStr();
+        const topic = state.topics.find(t => t.id === topicId);
+        if (!topic) return;
+        const rev = topic.revisions.find(r => r.id === revId);
+        if (!rev) return;
+        rev.completedAt = today;
+        saveTopics();
+        renderAll();
+        showToast(`Revised: ${topic.title}`, 'success');
+      }
+
+      function markForgot(topicId, revId) {
+        const today = getLocalDateStr();
+        const tomorrow = addDays(today, 1);
+        const topic = state.topics.find(t => t.id === topicId);
+        if (!topic) return;
+        const rev = topic.revisions.find(r => r.id === revId);
+        if (!rev) return;
+
+        // Reschedule this review for tomorrow without deleting prior completed stages
+        rev.dueDate = tomorrow;
+        rev.isQuickReview = true;
+        if (!rev.label.includes('Re-review')) {
+          rev.label = `${rev.label} · Re-review`;
+        }
+        saveTopics();
+        renderAll();
+        showToast(`Scheduled quick re-review for tomorrow`, 'warning');
+      }
+
+      function snoozeRevision(topicId, revId) {
+        const today = getLocalDateStr();
+        const topic = state.topics.find(t => t.id === topicId);
+        if (!topic) return;
+        const rev = topic.revisions.find(r => r.id === revId);
+        if (!rev) return;
+
+        // Shift by +1 day from max(dueDate, today) so snoozing an overdue item moves it to tomorrow
+        const base = rev.dueDate < today ? today : rev.dueDate;
+        rev.dueDate = addDays(base, 1);
+        saveTopics();
+        renderAll();
+        showToast(`Snoozed to ${formatRelativeDue(rev.dueDate)}`, 'info');
+      }
+
+      function deleteTopic(topicId) {
+        const topic = state.topics.find(t => t.id === topicId);
+        if (!topic) return;
+        openConfirm(
+          'Delete Topic',
+          `Remove "${topic.title}" and all its scheduled revisions?`,
+          () => {
+            state.topics = state.topics.filter(t => t.id !== topicId);
+            saveTopics();
+            renderAll();
+            showToast('Topic deleted', 'info');
+          }
+        );
+      }
+
+      function openEditModal(topicId) {
+        const topic = state.topics.find(t => t.id === topicId);
+        if (!topic) return;
+        document.getElementById('edit-id').value = topic.id;
+        document.getElementById('edit-title').value = topic.title;
+        document.getElementById('edit-subject').value = topic.subject;
+        document.getElementById('edit-note').value = topic.note || '';
+        const modal = document.getElementById('edit-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeEditModal() {
+        const modal = document.getElementById('edit-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      // -------------------- RENDERING: HEADER & STATS --------------------
+      function renderHeaderAndStats() {
+        const today = getLocalDateStr();
+        document.getElementById('header-date').textContent = parseLocalDate(today).toLocaleDateString(undefined, {
+          weekday: 'long',
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+        });
+
+        let studiedToday = 0;
+        let dueToday = 0;
+        let overdue = 0;
+        let revisedToday = 0;
+
+        state.topics.forEach(t => {
+          if (t.studyDate === today) studiedToday++;
+          t.revisions.forEach(r => {
+            if (r.completedAt === today) {
+              revisedToday++;
+            } else if (!r.completedAt) {
+              if (r.dueDate < today) overdue++;
+              else if (r.dueDate === today) dueToday++;
+            }
+          });
+        });
+
+        const strip = document.getElementById('stats-strip');
+        strip.innerHTML = `
+          <div class="px-3 py-1.5 rounded-xl bg-white dark:bg-[#1e293b] border border-slate-200 dark:border-slate-700/70 text-xs font-medium flex items-center gap-2 shadow-sm">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span class="text-slate-500 dark:text-slate-400">Studied Today</span>
+            <span class="font-bold text-slate-900 dark:text-white">${studiedToday}</span>
+          </div>
+          <div class="px-3 py-1.5 rounded-xl bg-white dark:bg-[#1e293b] border border-slate-200 dark:border-slate-700/70 text-xs font-medium flex items-center gap-2 shadow-sm">
+            <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+            <span class="text-slate-500 dark:text-slate-400">Due Today</span>
+            <span class="font-bold text-slate-900 dark:text-white">${dueToday}</span>
+          </div>
+          <div class="px-3 py-1.5 rounded-xl bg-white dark:bg-[#1e293b] border ${overdue > 0 ? 'border-amber-500/40 bg-amber-50/50 dark:bg-amber-500/10' : 'border-slate-200 dark:border-slate-700/70'} text-xs font-medium flex items-center gap-2 shadow-sm">
+            <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+            <span class="text-slate-500 dark:text-slate-400">Overdue</span>
+            <span class="font-bold ${overdue > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-900 dark:text-white'}">${overdue}</span>
+          </div>
+          <div class="px-3 py-1.5 rounded-xl bg-white dark:bg-[#1e293b] border border-slate-200 dark:border-slate-700/70 text-xs font-medium flex items-center gap-2 shadow-sm">
+            <span class="w-2 h-2 rounded-full bg-sky-500"></span>
+            <span class="text-slate-500 dark:text-slate-400">Revised Today</span>
+            <span class="font-bold text-slate-900 dark:text-white">${revisedToday}</span>
+          </div>
+        `;
+      }
+
+      // -------------------- RENDERING: SUBJECT CHIPS --------------------
+      function renderSubjectChips() {
+        const container = document.getElementById('subject-chips');
+        container.innerHTML = DEFAULT_SUBJECTS.map(subj => {
+          const active = state.selectedSubjectChip === subj;
+          return `
+            <button
+              type="button"
+              data-subject-chip="${escapeHtml(subj)}"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
+                active
+                  ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                  : 'bg-slate-50 dark:bg-slate-900/60 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
+              }"
+            >
+              ${escapeHtml(subj)}
+            </button>
+          `;
+        }).join('');
+      }
+
+      // -------------------- RENDERING: TODAY TAB --------------------
+      function renderTodayView() {
+        const today = getLocalDateStr();
+
+        // 1. Logged Today List
+        const loggedToday = state.topics.filter(t => t.studyDate === today);
+        document.getElementById('logged-today-count').textContent = loggedToday.length;
+        const loggedContainer = document.getElementById('logged-today-list');
+
+        if (loggedToday.length === 0) {
+          loggedContainer.innerHTML = `
+            <div class="text-center py-6 px-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-700/80 text-xs text-slate-500 dark:text-slate-400">
+              No topics logged for today yet. Add your first study session above.
+            </div>
+          `;
+        } else {
+          loggedContainer.innerHTML = loggedToday.map(topic => {
+            const nextRev = getNextPendingRevision(topic);
+            const nextText = nextRev
+              ? `Next: ${formatRelativeDue(nextRev.dueDate)} · R${nextRev.stage}`
+              : 'All stages done';
+            return `
+              <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/80 dark:border-slate-800 flex items-start justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                    <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold border ${getSubjectBadgeClass(topic.subject)}">
+                      ${escapeHtml(topic.subject)}
+                    </span>
+                    <span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-indigo-500/10 text-indigo-600 dark:text-indigo-300">
+                      ${escapeHtml(nextText)}
+                    </span>
+                  </div>
+                  <div class="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                    ${escapeHtml(topic.title)}
+                  </div>
+                  ${topic.note ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">${escapeHtml(topic.note)}</p>` : ''}
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button data-edit-topic="${topic.id}" title="Edit" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-500 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                  </button>
+                  <button data-delete-topic="${topic.id}" title="Delete" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        // 2. What to Revise Today (Overdue + Due Today + Completed Today)
+        const overdueItems = [];
+        const dueTodayItems = [];
+        const completedTodayItems = [];
+
+        state.topics.forEach(topic => {
+          topic.revisions.forEach(rev => {
+            if (rev.completedAt === today) {
+              completedTodayItems.push({ topic, rev });
+            } else if (!rev.completedAt) {
+              if (rev.dueDate < today) {
+                overdueItems.push({ topic, rev, daysOverdue: diffDays(rev.dueDate, today) });
+              } else if (rev.dueDate === today) {
+                dueTodayItems.push({ topic, rev });
+              }
+            }
+          });
+        });
+
+        overdueItems.sort((a, b) => b.daysOverdue - a.daysOverdue);
+
+        const totalForToday = overdueItems.length + dueTodayItems.length + completedTodayItems.length;
+        const doneCount = completedTodayItems.length;
+        const pct = totalForToday === 0 ? 0 : Math.round((doneCount / totalForToday) * 100);
+
+        document.getElementById('revision-progress-text').textContent =
+          totalForToday === 0
+            ? 'No revisions scheduled for today'
+            : `${doneCount} of ${totalForToday} revisions done today`;
+        document.getElementById('revision-progress-pct').textContent = `${pct}%`;
+        document.getElementById('revision-progress-bar').style.width = `${pct}%`;
+
+        const queueEl = document.getElementById('revision-queue');
+
+        if (state.topics.length === 0) {
+          queueEl.innerHTML = `
+            <div class="text-center py-10 px-5 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700/80 bg-slate-50/50 dark:bg-slate-900/30 space-y-3">
+              <div class="w-12 h-12 mx-auto rounded-2xl bg-indigo-500/10 text-indigo-500 flex items-center justify-center">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                </svg>
+              </div>
+              <div>
+                <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Your revision queue is empty</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto">
+                  Log what you studied on the left, or load sample topics to preview overdue, due today, and upcoming Ebbinghaus reviews.
+                </p>
+              </div>
+              <button
+                id="load-samples-btn"
+                type="button"
+                class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-sm transition-colors"
+              >
+                Load Sample Topics
+              </button>
+            </div>
+          `;
+        } else if (overdueItems.length === 0 && dueTodayItems.length === 0) {
+          queueEl.innerHTML = `
+            <div class="text-center py-8 px-4 rounded-2xl bg-emerald-500/5 border border-emerald-500/20 space-y-1.5">
+              <div class="text-emerald-600 dark:text-emerald-400 font-semibold text-sm">
+                All caught up for today!
+              </div>
+              <p class="text-xs text-slate-500 dark:text-slate-400">
+                No overdue or pending revisions left. Check "Upcoming (7 Days)" to plan ahead.
+              </p>
+            </div>
+          `;
+        } else {
+          let html = '';
+
+          if (overdueItems.length > 0) {
+            html += `
+              <div class="space-y-2.5">
+                <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                  <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                  Overdue (${overdueItems.length})
+                </div>
+                ${overdueItems.map(item => renderRevisionCard(item.topic, item.rev, item.daysOverdue)).join('')}
+              </div>
+            `;
+          }
+
+          if (dueTodayItems.length > 0) {
+            html += `
+              <div class="space-y-2.5">
+                <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                  <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+                  Due Today (${dueTodayItems.length})
+                </div>
+                ${dueTodayItems.map(item => renderRevisionCard(item.topic, item.rev, 0)).join('')}
+              </div>
+            `;
+          }
+
+          queueEl.innerHTML = html;
+        }
+
+        // 3. Completed Today Section
+        const compWrapper = document.getElementById('completed-today-wrapper');
+        const compList = document.getElementById('completed-today-list');
+        const compCount = document.getElementById('completed-today-count');
+        const chevron = document.getElementById('completed-chevron');
+
+        if (completedTodayItems.length > 0) {
+          compWrapper.classList.remove('hidden');
+          compCount.textContent = completedTodayItems.length;
+          compList.classList.toggle('hidden', !state.completedExpanded);
+          chevron.style.transform = state.completedExpanded ? 'rotate(180deg)' : 'rotate(0deg)';
+          compList.innerHTML = completedTodayItems.map(({ topic, rev }) => `
+            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-3 opacity-80">
+              <div class="min-w-0">
+                <div class="text-sm font-medium text-slate-700 dark:text-slate-300 line-through truncate">
+                  ${escapeHtml(topic.title)}
+                </div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400">
+                  ${escapeHtml(topic.subject)} · ${escapeHtml(rev.label)}
+                </div>
+              </div>
+              <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 shrink-0">
+                Done ✓
+              </span>
+            </div>
+          `).join('');
+        } else {
+          compWrapper.classList.add('hidden');
+        }
+      }
+
+      function renderRevisionCard(topic, rev, daysOverdue) {
+        const isOverdue = daysOverdue > 0;
+        const borderClass = isOverdue
+          ? 'border-amber-500/40 bg-amber-50/40 dark:bg-amber-500/5'
+          : 'border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-900/40';
+
+        return `
+          <div class="p-4 rounded-xl border ${borderClass} space-y-3 transition-all">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div class="space-y-1 min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold border ${getSubjectBadgeClass(topic.subject)}">
+                    ${escapeHtml(topic.subject)}
+                  </span>
+                  <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold ${
+                    isOverdue
+                      ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                      : 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
+                  }">
+                    ${escapeHtml(rev.label)}
+                  </span>
+                  ${isOverdue ? `
+                    <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-500/15 text-rose-600 dark:text-rose-300">
+                      ${daysOverdue}d overdue
+                    </span>
+                  ` : ''}
+                </div>
+                <h4 class="text-sm sm:text-base font-semibold text-slate-900 dark:text-white leading-snug">
+                  ${escapeHtml(topic.title)}
+                </h4>
+                ${topic.note ? `
+                  <p class="text-xs text-slate-600 dark:text-slate-300 bg-white/70 dark:bg-slate-800/70 px-2.5 py-1.5 rounded-lg border border-slate-200/60 dark:border-slate-700/60">
+                    ${escapeHtml(topic.note)}
+                  </p>
+                ` : ''}
+              </div>
+              <span class="text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
+                Studied ${formatDisplayDate(topic.studyDate)}
+              </span>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                data-action="revised"
+                data-topic-id="${topic.id}"
+                data-rev-id="${rev.id}"
+                class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm transition-all flex items-center gap-1.5"
+              >
+                Revised ✓
+              </button>
+              <button
+                data-action="forgot"
+                data-topic-id="${topic.id}"
+                data-rev-id="${rev.id}"
+                class="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/25 text-xs font-semibold transition-all"
+              >
+                Forgot (Re-review Tomorrow)
+              </button>
+              <button
+                data-action="snooze"
+                data-topic-id="${topic.id}"
+                data-rev-id="${rev.id}"
+                class="px-3 py-2 rounded-xl bg-slate-200/70 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold transition-all"
+              >
+                Snooze +1d
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      // -------------------- RENDERING: UPCOMING (7 DAYS) --------------------
+      function renderUpcomingView() {
+        const today = getLocalDateStr();
+        const grid = document.getElementById('upcoming-grid');
+        let html = '';
+
+        for (let i = 1; i <= 7; i++) {
+          const targetDate = addDays(today, i);
+          const dayLabel = i === 1
+            ? 'Tomorrow'
+            : parseLocalDate(targetDate).toLocaleDateString(undefined, { weekday: 'long' });
+          const dateLabel = formatDisplayDate(targetDate, { month: 'short', day: 'numeric' });
+
+          const scheduled = [];
+          state.topics.forEach(topic => {
+            topic.revisions.forEach(rev => {
+              if (!rev.completedAt && rev.dueDate === targetDate) {
+                scheduled.push({ topic, rev });
+              }
+            });
+          });
+
+          html += `
+            <div class="bg-white dark:bg-[#1e293b] rounded-2xl border border-slate-200 dark:border-slate-700/70 p-4 shadow-sm flex flex-col">
+              <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-100 dark:border-slate-800">
+                <div>
+                  <div class="text-sm font-semibold text-slate-900 dark:text-white">${dayLabel}</div>
+                  <div class="text-xs text-slate-500 dark:text-slate-400">${dateLabel}</div>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-lg text-xs font-semibold ${
+                  scheduled.length > 0
+                    ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                }">
+                  ${scheduled.length} due
+                </span>
+              </div>
+              <div class="space-y-2 flex-1">
+                ${scheduled.length === 0
+                  ? `<p class="text-xs text-slate-400 dark:text-slate-500 py-3 text-center">No revisions scheduled</p>`
+                  : scheduled.map(({ topic, rev }) => `
+                      <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-800">
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                          <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold border ${getSubjectBadgeClass(topic.subject)}">${escapeHtml(topic.subject)}</span>
+                          <span class="text-[10px] font-medium text-slate-500 dark:text-slate-400">R${rev.stage}</span>
+                        </div>
+                        <div class="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">${escapeHtml(topic.title)}</div>
+                      </div>
+                    `).join('')
+                }
+              </div>
+            </div>
+          `;
+        }
+
+        grid.innerHTML = html;
+      }
+
+      // -------------------- RENDERING: ALL TOPICS --------------------
+      function renderAllTopicsView() {
+        const subjects = ['All', ...new Set(state.topics.map(t => t.subject))];
+        const filterContainer = document.getElementById('all-subject-filters');
+        filterContainer.innerHTML = subjects.map(subj => {
+          const active = state.allFilterSubject === subj;
+          return `
+            <button
+              type="button"
+              data-filter-subject="${escapeHtml(subj)}"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                active
+                  ? 'bg-indigo-600 text-white'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+              }"
+            >
+              ${escapeHtml(subj)}
+            </button>
+          `;
+        }).join('');
+
+        const q = state.allSearchQuery.trim().toLowerCase();
+        const filtered = state.topics.filter(t => {
+          const matchSubj = state.allFilterSubject === 'All' || t.subject === state.allFilterSubject;
+          const matchQ = !q ||
+            t.title.toLowerCase().includes(q) ||
+            t.subject.toLowerCase().includes(q) ||
+            (t.note && t.note.toLowerCase().includes(q));
+          return matchSubj && matchQ;
+        }).sort((a, b) => b.studyDate.localeCompare(a.studyDate));
+
+        const tbody = document.getElementById('all-topics-tbody');
+        if (filtered.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="6" class="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
+                No topics match your filter.
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        tbody.innerHTML = filtered.map(topic => {
+          const nextRev = getNextPendingRevision(topic);
+          const dots = topic.revisions.map(r => {
+            const done = Boolean(r.completedAt);
+            return `<span title="${escapeHtml(r.label)} (${done ? 'Done' : 'Due ' + r.dueDate})" class="w-2.5 h-2.5 rounded-full inline-block ${
+              done ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'
+            }"></span>`;
+          }).join('');
+
+          return `
+            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+              <td class="py-3 px-3">
+                <div class="font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(topic.title)}</div>
+                ${topic.note ? `<div class="text-xs text-slate-500 dark:text-slate-400 truncate max-w-xs">${escapeHtml(topic.note)}</div>` : ''}
+              </td>
+              <td class="py-3 px-3 whitespace-nowrap">
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold border ${getSubjectBadgeClass(topic.subject)}">
+                  ${escapeHtml(topic.subject)}
+                </span>
+              </td>
+              <td class="py-3 px-3 whitespace-nowrap text-xs text-slate-600 dark:text-slate-300">
+                ${formatDisplayDate(topic.studyDate)}
+              </td>
+              <td class="py-3 px-3 whitespace-nowrap">
+                <div class="flex items-center gap-1.5">${dots}</div>
+              </td>
+              <td class="py-3 px-3 whitespace-nowrap text-xs font-medium ${
+                nextRev ? 'text-indigo-600 dark:text-indigo-300' : 'text-emerald-600 dark:text-emerald-400'
+              }">
+                ${nextRev ? `${formatRelativeDue(nextRev.dueDate)} (R${nextRev.stage})` : 'Completed'}
+              </td>
+              <td class="py-3 px-3 whitespace-nowrap text-right">
+                <button data-edit-topic="${topic.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-500 transition-colors" title="Edit">
+                  <svg class="w-4 h-4 inline" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                </button>
+                <button data-delete-topic="${topic.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 transition-colors" title="Delete">
+                  <svg class="w-4 h-4 inline" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // -------------------- RENDERING: FORGETTING CURVE SVG --------------------
+      function renderForgettingCurve() {
+        const svg = document.getElementById('ebbinghaus-svg');
+        const isDark = document.documentElement.classList.contains('dark');
+        const intervals = [...state.settings.intervals].sort((a, b) => a - b);
+        const maxDay = Math.max(30, (intervals[intervals.length - 1] || 30) + 4);
+
+        const W = 680, H = 300;
+        const pad = { top: 24, right: 24, bottom: 38, left: 46 };
+        const plotW = W - pad.left - pad.right;
+        const plotH = H - pad.top - pad.bottom;
+
+        const xOf = t => pad.left + (t / maxDay) * plotW;
+        const yOf = r => pad.top + (1 - r) * plotH;
+
+        const gridColor = isDark ? '#334155' : '#e2e8f0';
+        const textColor = isDark ? '#94a3b8' : '#64748b';
+
+        // 1. Grid lines (Y: 0%, 25%, 50%, 75%, 100%)
+        let gridHtml = '';
+        [0, 0.25, 0.5, 0.75, 1].forEach(r => {
+          const y = yOf(r);
+          gridHtml += `<line x1="${pad.left}" y1="${y}" x2="${W - pad.right}" y2="${y}" stroke="${gridColor}" stroke-width="1" stroke-dasharray="3,3" />`;
+          gridHtml += `<text x="${pad.left - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="${textColor}">${Math.round(r * 100)}%</text>`;
+        });
+
+        // X-axis ticks
+        const stepX = maxDay <= 20 ? 2 : 5;
+        for (let d = 0; d <= maxDay; d += stepX) {
+          const x = xOf(d);
+          gridHtml += `<text x="${x}" y="${H - 12}" text-anchor="middle" font-size="11" fill="${textColor}">D${d}</text>`;
+        }
+
+        // 2. Natural Forgetting Curve: R = e^(-t / S0), S0 = 2.2 days
+        const S0 = 2.2;
+        let naturalPts = [];
+        for (let t = 0; t <= maxDay; t += 0.25) {
+          const r = Math.exp(-t / S0);
+          naturalPts.push(`${xOf(t).toFixed(1)},${yOf(r).toFixed(1)}`);
+        }
+
+        // 3. Spaced Repetition Reinforced Curve
+        // At each review interval, retention jumps to 1.0 and stability S increases
+        let spacedPts = [];
+        let markersHtml = '';
+        let lastReview = 0;
+        let stability = S0;
+        let reviewIdx = 0;
+
+        for (let t = 0; t <= maxDay; t += 0.15) {
+          if (reviewIdx < intervals.length && t >= intervals[reviewIdx]) {
+            const revDay = intervals[reviewIdx];
+            // Point right before spike
+            const rBefore = Math.exp(-(revDay - lastReview) / stability);
+            spacedPts.push(`${xOf(revDay).toFixed(1)},${yOf(rBefore).toFixed(1)}`);
+            // Spike up to 1.0
+            spacedPts.push(`${xOf(revDay).toFixed(1)},${yOf(1).toFixed(1)}`);
+
+            // Marker dot & label
+            markersHtml += `
+              <circle cx="${xOf(revDay).toFixed(1)}" cy="${yOf(1).toFixed(1)}" r="4.5" fill="#10b981" stroke="${isDark ? '#0f172a' : '#ffffff'}" stroke-width="2" />
+              <text x="${xOf(revDay).toFixed(1)}" y="${yOf(1) - 9}" text-anchor="middle" font-size="10" font-weight="600" fill="#10b981">R${reviewIdx + 1}</text>
+            `;
+
+            lastReview = revDay;
+            stability = stability * 2.15; // Stability grows with each successful recall
+            reviewIdx++;
+          }
+          const r = Math.exp(-(t - lastReview) / stability);
+          spacedPts.push(`${xOf(t).toFixed(1)},${yOf(r).toFixed(1)}`);
+        }
+
+        svg.innerHTML = `
+          ${gridHtml}
+          <polyline fill="none" stroke="#f43f5e" stroke-width="2" stroke-dasharray="5,5" points="${naturalPts.join(' ')}" />
+          <polyline fill="none" stroke="#10b981" stroke-width="2.6" stroke-linejoin="round" points="${spacedPts.join(' ')}" />
+          ${markersHtml}
+        `;
+      }
+
+      function renderSettingsControls() {
+        document.querySelectorAll('input[name="preset"]').forEach(radio => {
+          radio.checked = radio.value === state.settings.preset;
+        });
+        document.getElementById('custom-intervals-input').value = state.settings.intervals.join(', ');
+      }
+
+      // -------------------- TAB NAVIGATION --------------------
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+        document.querySelectorAll('.tab-view').forEach(el => el.classList.add('hidden'));
+        document.getElementById(`view-${tabName}`).classList.remove('hidden');
+
+        document.querySelectorAll('.nav-tab').forEach(btn => {
+          const active = btn.dataset.tab === tabName;
+          btn.className = `nav-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-all ${
+            active
+              ? 'bg-white dark:bg-indigo-600 text-indigo-600 dark:text-white shadow-sm'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+          }`;
+        });
+
+        if (tabName === 'upcoming') renderUpcomingView();
+        if (tabName === 'all') renderAllTopicsView();
+        if (tabName === 'settings') {
+          renderSettingsControls();
+          renderForgettingCurve();
+        }
+      }
+
+      function renderAll() {
+        renderHeaderAndStats();
+        renderSubjectChips();
+        renderTodayView();
+        if (state.activeTab === 'upcoming') renderUpcomingView();
+        if (state.activeTab === 'all') renderAllTopicsView();
+        if (state.activeTab === 'settings') {
+          renderSettingsControls();
+          renderForgettingCurve();
+        }
+      }
+
+      // -------------------- EVENT LISTENERS --------------------
+      function bindEvents() {
+        // Theme toggle
+        document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
+
+        // Navigation tabs
+        document.querySelectorAll('.nav-tab').forEach(btn => {
+          btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        // Subject chip selection
+        document.getElementById('subject-chips').addEventListener('click', e => {
+          const btn = e.target.closest('[data-subject-chip]');
+          if (!btn) return;
+          state.selectedSubjectChip = btn.dataset.subjectChip;
+          document.getElementById('custom-subject').value = '';
+          renderSubjectChips();
+        });
+
+        // Log Topic form submit
+        document.getElementById('study-form').addEventListener('submit', e => {
+          e.preventDefault();
+          const titleInput = document.getElementById('topic-title');
+          const customSubj = document.getElementById('custom-subject').value.trim();
+          const noteInput = document.getElementById('topic-note');
+          const dateInput = document.getElementById('study-date');
+
+          const title = titleInput.value.trim();
+          if (!title) return;
+
+          const subject = customSubj || state.selectedSubjectChip || 'General';
+          const studyDate = dateInput.value || getLocalDateStr();
+
+          const newTopic = createTopic(title, subject, noteInput.value, studyDate);
+          state.topics.unshift(newTopic);
+          saveTopics();
+
+          titleInput.value = '';
+          noteInput.value = '';
+          document.getElementById('custom-subject').value = '';
+          titleInput.focus();
+
+          renderAll();
+          showToast(`Logged "${newTopic.title}"`, 'success');
+        });
+
+        // Delegated clicks for revision actions, edit, delete, and sample loader
+        document.addEventListener('click', e => {
+          if (e.target.id === 'load-samples-btn') {
+            loadSampleTopics();
+            return;
+          }
+
+          const actionBtn = e.target.closest('[data-action]');
+          if (actionBtn) {
+            const { action, topicId, revId } = actionBtn.dataset;
+            if (action === 'revised') markRevised(topicId, revId);
+            if (action === 'forgot') markForgot(topicId, revId);
+            if (action === 'snooze') snoozeRevision(topicId, revId);
+            return;
+          }
+
+          const editBtn = e.target.closest('[data-edit-topic]');
+          if (editBtn) {
+            openEditModal(editBtn.dataset.editTopic);
+            return;
+          }
+
+          const delBtn = e.target.closest('[data-delete-topic]');
+          if (delBtn) {
+            deleteTopic(delBtn.dataset.deleteTopic);
+            return;
+          }
+
+          const filterBtn = e.target.closest('[data-filter-subject]');
+          if (filterBtn) {
+            state.allFilterSubject = filterBtn.dataset.filterSubject;
+            renderAllTopicsView();
+          }
+        });
+
+        // Collapsible Completed Today toggle
+        document.getElementById('toggle-completed-btn').addEventListener('click', () => {
+          state.completedExpanded = !state.completedExpanded;
+          renderTodayView();
+        });
+
+        // All Topics Search
+        document.getElementById('search-topics').addEventListener('input', e => {
+          state.allSearchQuery = e.target.value;
+          renderAllTopicsView();
+        });
+
+        // Edit Modal events
+        document.getElementById('close-edit-modal').addEventListener('click', closeEditModal);
+        document.getElementById('cancel-edit-btn').addEventListener('click', closeEditModal);
+        document.getElementById('edit-form').addEventListener('submit', e => {
+          e.preventDefault();
+          const id = document.getElementById('edit-id').value;
+          const topic = state.topics.find(t => t.id === id);
+          if (topic) {
+            topic.title = document.getElementById('edit-title').value.trim();
+            topic.subject = document.getElementById('edit-subject').value.trim() || 'General';
+            topic.note = document.getElementById('edit-note').value.trim();
+            saveTopics();
+            renderAll();
+            showToast('Topic updated', 'success');
+          }
+          closeEditModal();
+        });
+
+        // Confirm Modal events
+        document.getElementById('confirm-cancel').addEventListener('click', closeConfirm);
+        document.getElementById('confirm-ok').addEventListener('click', () => {
+          if (confirmCallback) confirmCallback();
+          closeConfirm();
+        });
+
+        // Preset switcher
+        document.querySelectorAll('input[name="preset"]').forEach(radio => {
+          radio.addEventListener('change', e => {
+            const val = e.target.value;
+            state.settings.preset = val;
+            if (val === 'standard') state.settings.intervals = [...PRESETS.standard];
+            if (val === 'sprint') state.settings.intervals = [...PRESETS.sprint];
+            saveSettings();
+            renderSettingsControls();
+            renderForgettingCurve();
+            showToast(`Switched to ${val} intervals`, 'info');
+          });
+        });
+
+        // Apply custom intervals
+        document.getElementById('apply-custom-btn').addEventListener('click', () => {
+          const raw = document.getElementById('custom-intervals-input').value;
+          const parsed = raw
+            .split(',')
+            .map(s => parseInt(s.trim(), 10))
+            .filter(n => Number.isInteger(n) && n > 0);
+          const uniqueSorted = [...new Set(parsed)].sort((a, b) => a - b);
+
+          if (uniqueSorted.length === 0) {
+            showToast('Enter positive numbers separated by commas', 'warning');
+            return;
+          }
+          state.settings.preset = 'custom';
+          state.settings.intervals = uniqueSorted;
+          saveSettings();
+          renderSettingsControls();
+          renderForgettingCurve();
+          showToast(`Custom intervals applied: ${uniqueSorted.join(', ')}d`, 'success');
+        });
+
+        // Export JSON
+        document.getElementById('export-btn').addEventListener('click', () => {
+          const payload = {
+            exportedAt: new Date().toISOString(),
+            settings: state.settings,
+            topics: state.topics,
+          };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `ebbinghaus-daily-backup-${getLocalDateStr()}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+          showToast('Backup exported', 'success');
+        });
+
+        // Import JSON
+        document.getElementById('import-input').addEventListener('change', e => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = ev => {
+            try {
+              const data = JSON.parse(ev.target.result);
+              if (!Array.isArray(data.topics)) throw new Error('Invalid format');
+              state.topics = data.topics;
+              if (data.settings && Array.isArray(data.settings.intervals)) {
+                state.settings = data.settings;
+              }
+              saveTopics();
+              saveSettings();
+              renderAll();
+              showToast(`Imported ${state.topics.length} topics`, 'success');
+            } catch (err) {
+              showToast('Invalid JSON backup file', 'warning');
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+
+        // Reset All Data
+        document.getElementById('reset-btn').addEventListener('click', () => {
+          openConfirm(
+            'Reset All Data',
+            'This will permanently erase all logged topics and reset your intervals to default. Continue?',
+            () => {
+              state.topics = [];
+              state.settings = { preset: 'standard', intervals: [...PRESETS.standard] };
+              saveTopics();
+              saveSettings();
+              renderAll();
+              showToast('All data reset', 'info');
+            }
+          );
+        });
+      }
+
+      // -------------------- INITIALIZATION --------------------
+      function init() {
+        initTheme();
+        loadState();
+        document.getElementById('study-date').value = getLocalDateStr();
+        bindEvents();
+        switchTab('today');
+        renderAll();
+      }
+
+      window.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>
